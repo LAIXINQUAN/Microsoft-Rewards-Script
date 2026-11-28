@@ -190,6 +190,9 @@ jobs:
           grep -o '"debugLogs": *[a-z]*' config.json || true
           npm start 2>&1 | tee rewards-run.log
 
+      # 增量 0 分不发信（脚本默认 MAIL_SKIP_ZERO_GAIN=true）：配额满/活动折叠的日子天天 +0 只是噪音。
+      # 失败（RUN_STATUS=failure）与「积分算不出来」（gained=null）照发，避免静默被误当成脚本坏了。
+      # 想单次强制发一封：手动 dispatch 时在仓库变量里加 MAIL_FORCE=1，或临时改这一步的 env。
       - name: 发送积分邮件
         if: always()
         continue-on-error: true
