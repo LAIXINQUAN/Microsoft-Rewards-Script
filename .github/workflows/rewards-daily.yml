@@ -183,6 +183,11 @@ jobs:
           # 注意：代码里没有 DEBUG_MODE 这个变量（早先写的是死变量，云端一条 debug 都没输出过）。
           # 真正控制 debug 的是 config.debugLogs，走 CONFIG_* 环境覆盖（src/util/ConfigEnvOverrides.ts:15）。
           CONFIG_DEBUG_LOGS: ${{ github.event.inputs.debug || 'false' }}
+          # 大任务间隔：原来硬编码 60~240 秒且只在 debug 里可见，一轮白等 3~5 分钟。
+          # 这里压到 15~45 秒，仍然是一个像人的间隔，但不再把 70 分钟预算耗在等待上。
+          # 想恢复原样（或彻底关掉设 0sec）改这两行即可。
+          CONFIG_WORKER_DELAY_MIN: 15sec
+          CONFIG_WORKER_DELAY_MAX: 45sec
         run: |
           set -o pipefail
           # CONFIG_* 不会被主程序自动套用，必须先显式 apply 一次才会写回 config.json
