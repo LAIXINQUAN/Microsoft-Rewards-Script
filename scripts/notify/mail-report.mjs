@@ -16,6 +16,8 @@
  *   SMTP_PORT       默认 465（implicit TLS）
  *   RUN_STATUS      job 结论（success/failure）
  *   RUN_LOG         签到日志路径（默认 ./rewards-run.log）
+ *   MAIL_SKIP_ZERO_GAIN  默认 true：本次增量正好 0 分就不发信（设 false 恢复每天必发）
+ *   MAIL_FORCE      设 1 时无视上面的 0 分闸，强制发一封
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -30,6 +32,10 @@ const MAIL_TO = (process.env.MAIL_TO || '3766308071@qq.com').split(',').map(s =>
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.qq.com';
 const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
 const RUN_STATUS = process.env.RUN_STATUS || 'unknown';
+// 增量 0 分不打扰：正常日子经常是「配额已满 / 当日活动已折叠」，天天发一封 +0 只是噪音。
+// 只在「运行成功 + 增量确定是 0」时静默；失败照发（要人知道），增量算不出来（null）也照发。
+const SKIP_ZERO_GAIN = String(process.env.MAIL_SKIP_ZERO_GAIN ?? 'true').toLowerCase() !== 'false';
+const FORCE_SEND = ['1', 'true', 'yes', 'on'].includes(String(process.env.MAIL_FORCE ?? '').toLowerCase());
 
 const SNAPSHOT_FILE = path.resolve(process.cwd(), '.points-before.json');
 const RUN_LOG = path.resolve(process.cwd(), process.env.RUN_LOG || 'rewards-run.log');
@@ -348,7 +354,21 @@ async function main() {
   console.log(text);
   console.log('------------------');
 
-  if (mode === 'dry') { log('dry 模式，不发送'); return; }
+  // 只跳「增量确定等于 0」。失败照发（gained 是负数也发），算不出来（null）也发。
+  const skipZero = SKIP_ZERO_GAIN && !FORCE_SEND && RUN_STATUS !== 'failure' && data.gained === 0;
+
+  if (mode === 'dry') {
+    log(skipZero ? 'dry 模式：按当前数据（增量为 0 分）真实运行会跳过发送' : 'dry 模式，不发送');
+    return;
+  }
+  if (skipZero) {
+    log('本次增量 0 分，跳过发送（MAIL_SKIP_ZERO_GAIN=true；要强制发设 MAIL_FORCE=1）');
+    // 留在 Actions 的 Step Summary 里，免得「没收到邮件」看起来像脚本坏了
+    if (process.env.GITHUB_ACTIONS === 'true') {
+      console.log('::notice::本次增量为 0 分，按配置跳过邮件（MAIL_SKIP_ZERO_GAIN=true）');
+    }
+    return;
+  }
   await sendMail({ subject, text });
   log(`已发送给：${MAIL_TO.join(', ')}`);
 }
