@@ -48,6 +48,9 @@ jobs:
             echo "无变更"
           else
             git commit -m "chore: keepalive at $(date -u +'%Y-%m-%d')"
+            # 外部（API/网页）随时可能往这个分支推东西，检出的快照一 stale，
+            # 直接 push 就是 non-fast-forward 失败（2026-11-28 run 46159885320 就是这么挂的）。
+            git pull --rebase --autostash origin "${GITHUB_REF_NAME}"
             git push
             echo "保活提交成功"
           fi
