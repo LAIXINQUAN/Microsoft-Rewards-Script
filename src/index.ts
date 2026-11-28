@@ -652,8 +652,22 @@ export class MicrosoftRewardsBot {
     }
 
     private async gapBetweenWorkers(): Promise<void> {
-        const delayMs = this.utils.randomDelay(60000, 240000)
-        this.logger.debug(this.isMobile, 'FLOW', `大任务间隔等待 | ${Math.round(delayMs / 1000)}秒`)
+        const { min, max } = this.config.workerDelay
+        const minMs = typeof min === 'number' ? min : this.utils.stringToNumber(min)
+        const maxMs = typeof max === 'number' ? max : this.utils.stringToNumber(max)
+
+        if (minMs < 0 || maxMs < 0 || maxMs < minMs) {
+            throw new Error('workerDelay must use non-negative values with max greater than or equal to min')
+        }
+        if (maxMs === 0) return
+
+        const delayMs = this.utils.randomDelay(minMs, maxMs)
+        // 走 info 而不是 debug：这个等待是「看起来卡住」的头号嫌疑，必须能在默认日志里看见。
+        this.logger.info(
+            this.isMobile,
+            'FLOW',
+            `大任务间隔等待 | ${Math.round(delayMs / 1000)}秒 | 区间=${min}-${max}（config.workerDelay 可调，设 0sec 即关闭）`
+        )
         await this.utils.wait(delayMs)
     }
 
@@ -1085,7 +1099,9 @@ export class MicrosoftRewardsBot {
                 )
 
                 if (this.config.workers.doClaimBonusPoints) {
-                    if (this.nextActions.reportClaimAllPoints) await this.gapBetweenWorkers()
+                    // 这里原来还有一次 gapBetweenWorkers()。实测 run 46160451057：搜索汇总后空等 112 秒，
+                    // 等完只打出一条「没有可领取的积分」，之后直接收尾 —— 纯粹的浪费。
+                    // 领取是账户里最后一个 worker，后面没有需要「拉开间隔」的动作，所以去掉。
                     await this.activities.doClaimBonusPoints()
                 }
 

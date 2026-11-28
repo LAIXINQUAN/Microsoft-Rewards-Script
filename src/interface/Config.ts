@@ -12,6 +12,8 @@ export interface Config {
     skipNonPointTasks: boolean
     prewarmDesktopLogin: boolean
     accountDelay: ConfigDelay
+    /** 大任务之间的间隔（原硬编码 60~240 秒）；设 { min: '0sec', max: '0sec' } 即关闭 */
+    workerDelay: ConfigDelay
     workers: ConfigWorkers
     activities: ConfigActivities
     searchOnBingLocalQueries: boolean

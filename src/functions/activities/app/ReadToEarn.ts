@@ -21,7 +21,6 @@ export class ReadToEarn extends BaseActivity {
             'READ-TO-EARN',
             `开始读文赚积分 | geo=${this.bot.userData.geoLocale} | delayRange=${delayMin}-${delayMax} | currentBalance=${startBalance}`
         )
-        this.markExecuted()
 
         try {
             const jsonData = {
@@ -88,6 +87,8 @@ export class ReadToEarn extends BaseActivity {
                     break
                 }
 
+                // 只有真正拿到分才算「干过活」——否则下面那段大任务间隔会白白空转 1~4 分钟
+                this.markExecuted()
                 this.bot.userData.currentPoints = newBalance
                 this.bot.userData.gainedPoints = (this.bot.userData.gainedPoints ?? 0) + gainedPoints
                 totalGained += gainedPoints
