@@ -97,6 +97,33 @@ $env:MAIL_AUTH="amirmjckxtfscdbg"; node scripts\notify\mail-report.mjs send   # 
 
 Secrets：`MAIL_FROM` / `MAIL_AUTH` / `MAIL_TO`
 
+### 增量为 0 就不发信（2026-11-28）
+
+配额已满 / 当天活动全折叠的日子里，签到会跑成 `+0 分`，天天收一封「没有变化」的邮件纯属噪音。现在默认：**本次增量正好 0 分 → 跳过发送**，日志里留一行 `本次增量 0 分，跳过发送`，Actions 里再打一条 `::notice::` 便于事后核对。
+
+判据（`scripts/notify/mail-report.mjs`）：
+
+| 情况 | 行为 |
+|---|---|
+| `gained === 0` 且 job 不是失败 | 跳过发送 |
+| `RUN_STATUS=failure` | 照发（失败必须让人知道） |
+| `gained` 算不出来（`null`：日志和 API 都没拿到） | 照发（静默会被误当成脚本坏了） |
+| `gained < 0`（掉分） | 照发 |
+
+两个开关（都是环境变量，workflow 不传就是默认行为）：
+
+- `MAIL_SKIP_ZERO_GAIN`：默认 `true`。设 `false` 恢复「每天都发」。
+- `MAIL_FORCE=1`：单次强制发一封，无视 0 分闸。
+
+本地验四条分支：
+
+```powershell
+$env:MAIL_AUTH="****"; $env:RUN_LOG=".tmp-mailtest\zero.log"
+$env:RUN_STATUS="success"; node scripts\notify\mail-report.mjs dry   # 会说「真实运行会跳过发送」
+$env:RUN_STATUS="failure"; node scripts\notify\mail-report.mjs dry   # 照发
+$env:MAIL_FORCE="1";      node scripts\notify\mail-report.mjs dry   # 照发
+```
+
 ---
 
 ## 抗「高峰期任务被丢弃」（2026-11-16）
